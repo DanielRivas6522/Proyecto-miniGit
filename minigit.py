@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-import os, sys, json, hashlib, time
+import os, sys, json, hashlib, time, shutil
 
 MINIGIT = '.minigit'
 COMMITS = os.path.join(MINIGIT, 'commits')
 OBJECTS = os.path.join(MINIGIT, 'objects')
 INDEX = os.path.join(MINIGIT, 'index.json')
+WORKDIR = 'repo'
 
 def die(msg):
     print(msg)
@@ -34,15 +35,90 @@ def save_index(lst):
 def cmd_add(path):
     if not repo_exists():
         die('No es un repositorio (.minigit). Ejecuta: minigit.py init')
-    if not os.path.exists(path):
+    # normalize and ensure index stores relative paths inside repo
+    cwd = os.path.abspath('.')
+    abs_path = os.path.abspath(path)
+
+    if not os.path.exists(abs_path):
         die('Archivo no encontrado: ' + path)
+
     idx = load_index()
-    if path in idx:
-        print('Ya en área de preparación:', path)
+    changed = False
+    normalized = []
+    for e in idx:
+        try:
+            if os.path.isabs(e):
+                if e.startswith(cwd + os.path.sep) or e == cwd:
+                    rel = os.path.relpath(e, cwd)
+                    normalized.append(rel)
+                    changed = True
+                else:
+                    normalized.append(e)
+            else:
+                normalized.append(e)
+        except Exception:
+            normalized.append(e)
+    if changed:
+        save_index(normalized)
+        idx = normalized
+
+    # Ensure WORKDIR exists
+    workdir_path = os.path.join(cwd, WORKDIR)
+    os.makedirs(workdir_path, exist_ok=True)
+
+    base = os.path.basename(abs_path)
+    dest = os.path.join(workdir_path, base)
+    # If file already inside workdir, keep it
+    if abs_path.startswith(os.path.abspath(workdir_path) + os.path.sep) or abs_path == os.path.abspath(workdir_path):
+        # already in repo folder
+        rel_path = os.path.relpath(abs_path, cwd)
+    else:
+        # If file is inside project but outside repo, move it into repo
+        if abs_path.startswith(cwd + os.path.sep):
+            # move (preserve metadata)
+            if os.path.exists(dest):
+                name, ext = os.path.splitext(base)
+                i = 1
+                while True:
+                    newname = f"{name}_copy{i}{ext}"
+                    dest = os.path.join(workdir_path, newname)
+                    if not os.path.exists(dest):
+                        base = newname
+                        break
+                    i += 1
+            try:
+                shutil.move(abs_path, dest)
+                print('Archivo movido a repo como:', os.path.join(WORKDIR, os.path.basename(dest)))
+            except Exception as e:
+                die('Error moviendo archivo: ' + str(e))
+        else:
+            # file outside project: copy into repo
+            if os.path.exists(dest):
+                name, ext = os.path.splitext(base)
+                i = 1
+                while True:
+                    newname = f"{name}_copy{i}{ext}"
+                    dest = os.path.join(workdir_path, newname)
+                    if not os.path.exists(dest):
+                        base = newname
+                        break
+                    i += 1
+            try:
+                shutil.copy2(abs_path, dest)
+                print('Archivo copiado al repositorio como:', os.path.join(WORKDIR, os.path.basename(dest)))
+            except Exception as e:
+                die('Error copiando archivo: ' + str(e))
+        rel_path = os.path.relpath(dest, cwd)
+
+    # remove any previous references to the same source file (absolute or relative)
+    prev_rel = os.path.relpath(abs_path, cwd)
+    idx = [e for e in idx if e not in (rel_path, prev_rel, abs_path)]
+    if rel_path in idx:
+        print('Ya en área de preparación:', rel_path)
         return
-    idx.append(path)
+    idx.append(rel_path)
     save_index(idx)
-    print('Añadido al área de preparación:', path)
+    print('Añadido al área de preparación:', rel_path)
 
 def write_object(data, filename):
     key = hashlib.sha1(data + filename.encode('utf-8') + str(time.time()).encode()).hexdigest()[:10]

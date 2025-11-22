@@ -1,0 +1,75 @@
+THOMAS MONTOYA MAGON y 12 más fueron invitados a la reunión.
+
+ 
+7:00 a. m. Reunión finalizada: 10s 
+
+ 
+7:00 a. m. Reunión iniciada:
+
+ 
+JUAN DAVID MORA ZARAMA (No comprobado) fue invitado a la reunión.
+
+ 
+profe
+ 
+presente no sale el audio
+ 
+Danilo muñoz (No comprobado) fue invitado a la reunión.
+
+ 
+JUAN DAVID MORA ZARAMA (No comprobado) abandonó el chat.
+
+ 
+php artisan migrate
+ 
+php artisan make:migration create_usuarios_table
+ 
+public function up()
+{
+    Schema::create('usuarios', function (Blueprint $table) {
+        $table->integerIncrements('id_usuario'); 
+        $table->string('nombre');
+        $table->string('email')->unique();
+        $table->timestamps();
+    });
+}
+ 
+profe me aparece esto,Could not open input file: artisan
+ 
+php artisan migrate:fresh
+ 
+Danilo muñoz (No comprobado) abandonó el chat.
+
+ 
+Danilo muñoz (No comprobado) fue invitado a la reunión.
+
+ 
+    /**
+     * Run the migrations.
+     */
+    public function up()
+    {
+        Schema::table('usuarios', function (Blueprint $table) {
+            $table->string('telefono')->nullable();
+        });
+    }
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('usuarios', function (Blueprint $table) {
+            $table->dropColumn('telefono');
+        });
+    }
+ 
+ 
+Danilo muñoz (No comprobado) abandonó el chat.
+
+ 
+php artisan make:migration add_telefono_to_usuarios_table --table=usuarios
+ 
+php artisan migrate:rollback
+ 
+php artisan migrate:reset
+ 
